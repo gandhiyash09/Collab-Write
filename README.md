@@ -18,7 +18,7 @@ CollabWrite is a real-time collaborative code editor we built for our IT-254 Web
 - **Multiple Languages**: Supports JavaScript, Python, C++, C, and Java.
 
 ### Tech Stack
-- **Frontend**: HTML, CSS, Vanilla JavaScript (CodeMirror for the editor)
+- **Frontend**: HTML, CSS, JavaScript (CodeMirror for the editor)
 - **Backend**: Node.js, Express, Socket.io
 - **Execution**: Docker containers (Alpine linux images)
 
@@ -43,6 +43,3 @@ CollabWrite is a real-time collaborative code editor we built for our IT-254 Web
    ```
 
 4. Open `http://localhost:3000` in your browser.
-
-### Note for Instructors / Reviewers
-The `server/rooms.json` file is generated automatically when the app runs to store the active rooms and commit history. We added it to `.gitignore` so it doesn't upload our local testing data to GitHub.
