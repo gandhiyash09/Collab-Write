@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CollabWrite — Collaborative Code Editor</title>
+    <meta
+      name="description"
+      content="Real-time collaborative code editor with Docker execution, commit history, and role-based access."
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/codemirror.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/hint/show-hint.min.css"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        background: #05070f;
+        color: #e2e8f0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background:
+          radial-gradient(
+            circle at top left,
+            rgba(59, 130, 246, 0.16),
+            transparent 22%
+          ),
+          radial-gradient(
+            circle at 90% 10%,
+            rgba(59, 130, 246, 0.1),
+            transparent 20%
+          ),
+          linear-gradient(180deg, #05070f 0%, #0b111f 100%);
+      }
+
+      body {
+        color: #e2e8f0;
+        overflow-x: hidden;
+      }
+
+      /*  */
+      header {
+        padding: 18px 28px;
+        background: rgba(15, 23, 42, 0.92);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        backdrop-filter: blur(18px);
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+      }
+
+      header p {
+        margin: 3px 0 0;
+        color: #94a3b8;
+        font-size: 0.9rem;
+      }
+
+      /*  */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        padding: 14px 28px;
+        background: rgba(15, 23, 42, 0.9);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      }
+
+      .toolbar label {
+        color: #94a3b8;
+        min-width: 66px;
+        font-size: 0.9rem;
+      }
+
+      .toolbar input {
+        padding: 10px 14px;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        min-width: 180px;
+        background: #0b1220;
+        color: #e2e8f0;
+        outline: none;
+        font-size: 0.9rem;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .toolbar input::placeholder {
+        color: #64748b;
+      }
+
+      .toolbar input:focus {
+        border-color: #60a5fa;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+      }
+
+      .toolbar button {
+        padding: 10px 16px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #2563eb, #60a5fa);
+        color: #fff;
+        font-weight: 600;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition:
+          transform 0.18s ease,
+          box-shadow 0.18s ease;
+        box-shadow: 0 8px 20px rgba(59, 130, 246, 0.18);
+      }
+
+      .toolbar button:hover {
+        transform: translateY(-1px);
+      }
+
+      .toolbar button:disabled {
+        opacity: 0.6;
+        background: #334155;
+        cursor: not-allowed;
+        box-shadow: none;
+        transform: none;
+      }
+
+      /*  */
+      .share-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.12);
+        color: #e2e8f0;
+        border: 1px solid rgba(59, 130, 246, 0.25);
+        font-size: 0.85rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 220px;
+      }
+
+      .share-link span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /*  */
+      .status {
+        margin-left: auto;
+        font-size: 0.9rem;
+        color: #94a3b8;
+      }
+
+      .meta-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.96);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        font-size: 0.85rem;
+      }
+
+      /*  */
+      #viewerBanner {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 28px;
+        background: rgba(234, 179, 8, 0.08);
+        border-bottom: 1px solid rgba(234, 179, 8, 0.22);
+        color: #fde68a;
+        font-size: 0.9rem;
+      }
+
+      #viewerBanner.visible {
+        display: flex;
+      }
+
+      #viewerBanner svg {
+        flex-shrink: 0;
+      }
+
+      /*  */
+      #notifications {
+        padding: 8px 28px;
+        font-size: 0.88rem;
+        color: #94a3b8;
+        min-height: 1.2em;
+        background: rgba(15, 23, 42, 0.7);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.06);
+      }
+
+      /*  */
+      .app-layout {
+        display: grid;
+        grid-template-columns: minmax(250px, 290px) minmax(0, 1fr);
+        gap: 18px;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 18px 24px 28px;
+        min-height: calc(100vh - 180px);
+      }
+
+      /*  */
+      .sidebar {
+        background: rgba(15, 23, 42, 0.94);
+        border: 1px solid rgba(148, 163, 184, 0.1);
+        border-radius: 22px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        overflow: hidden;
+      }
+
+      .sidebar h3 {
+        margin: 0;
+        font-size: 0.95rem;
+        color: #f8fafc;
+      }
+
+      .sidebar small {
+        color: #94a3b8;
+        line-height: 1.6;
+      }
+
+      /*  */
+      .user-list {
+        display: grid;
+        gap: 8px;
+        max-height: 220px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .commit-list {
+        display: grid;
+        gap: 8px;
+        max-height: 310px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .user-item {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.07);
+        color: #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9rem;
+      }
+
+      /*  */
+      .role-pill {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+
+      .role-pill.owner {
+        background: rgba(234, 179, 8, 0.12);
+        color: #fde68a;
+        border: 1px solid rgba(234, 179, 8, 0.26);
+      }
+
+      .role-pill.collaborator {
+        background: rgba(59, 130, 246, 0.12);
+        color: #93c5fd;
+        border: 1px solid rgba(59, 130, 246, 0.22);
+      }
+
+      .role-pill.viewer {
+        background: rgba(148, 163, 184, 0.09);
+        color: #94a3b8;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+      }
+
+      /*  */
+      .role-select {
+        background: #0b1220;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        border-radius: 10px;
+        padding: 6px 8px;
+        font-size: 0.85rem;
+        min-width: 110px;
+      }
+
+      /*  */
+      .commit-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .commit-meta {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .commit-author {
+        font-weight: 600;
+        font-size: 0.88rem;
+        color: #e2e8f0;
+      }
+
+      .commit-msg {
+        font-size: 0.85rem;
+        color: #94a3b8;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .commit-time {
+        font-size: 0.78rem;
+        color: #64748b;
+        flex-shrink: 0;
+      }
+
+      .commit-preview {
+        font-family: Consolas, Menlo, Monaco, monospace;
+        font-size: 0.78rem;
+        color: #94a3b8;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(148, 163, 184, 0.08);
+        border-radius: 8px;
+        padding: 6px 10px;
+        width: 100%;
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 72px;
+        overflow: hidden;
+        line-height: 1.45;
+      }
+
+      .commit-actions {
+        display: flex;
+        gap: 6px;
+        width: 100%;
+      }
+
+      /*  */
+      #editor-wrapper {
+        height: calc(100vh - 300px);
+        min-height: 280px;
+        padding: 16px;
+        background: rgba(9, 15, 31, 0.96);
+        border-radius: 22px;
+        border: 1px solid rgba(148, 163, 184, 0.1);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .editor-area {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .CodeMirror {
+        height: 100%;
+        border: none;
+        border-radius: 16px;
+        background: #040812;
+        font-size: 0.95rem;
+        font-family: Consolas, Menlo, Monaco, "Courier New", monospace;
+        line-height: 1.55;
+        color: #e2e8f0;
+        box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.05);
+      }
+
+      /* 1. Fix global box-sizing breaking CodeMirror gutter calculations */
+      .CodeMirror,
+      .CodeMirror * {
+        box-sizing: content-box;
+      }
+
+      /* 2. Enforce exact fonts and heights for pixel-perfect alignment */
+      .CodeMirror pre.CodeMirror-line,
+      .CodeMirror pre.CodeMirror-line-like,
+      .CodeMirror-linenumber {
+        font-family:
+          Consolas, Menlo, Monaco, "Courier New", monospace !important;
+        line-height: 1.55 !important;
+        font-size: 0.95rem !important;
+      }
+
+      /* 3. Give Line numbers visual room without breaking the sizer */
+      .CodeMirror-linenumber {
+        min-width: 25px !important;
+        text-align: right !important;
+        color: #64748b !important;
+        padding: 0 8px 0 0 !important;
+      }
+
+      /* 4. Style the gutter panel itself */
+      .CodeMirror-gutters {
+        background: #040812;
+        border-right: 1px solid rgba(148, 163, 184, 0.05);
+      }
+
+      .CodeMirror-cursor {
+        border-left: 2px solid #fff !important;
+      }
+
+      /*  */
+      .remote-cursor {
+        position: relative;
+        display: inline-block;
+        width: 2px;
+        min-height: 18px;
+        background: rgba(59, 130, 246, 0.9);
+      }
+
+      .remote-cursor-label {
+        position: absolute;
+        top: -18px;
+        left: 0;
+        font-size: 10px;
+        line-height: 12px;
+        padding: 1px 5px;
+        background: rgba(59, 130, 246, 0.9);
+        color: #fff;
+        border-radius: 999px;
+        white-space: nowrap;
+        z-index: 10;
+      }
+
+      /*  */
+      #output-wrapper {
+        padding: 16px;
+        background: rgba(11, 18, 32, 0.98);
+        border-top: 1px solid #1f2937;
+        border-radius: 0 0 22px 22px;
+      }
+
+      .output-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .output-header h3 {
+        margin: 0;
+        font-size: 0.95rem;
+        color: #f8fafc;
+      }
+
+      .output-header-btns {
+        display: flex;
+        gap: 6px;
+      }
+
+      #output {
+        margin: 0;
+        padding: 14px;
+        border: 1px solid #1f2937;
+        border-radius: 14px;
+        background: #0b1220;
+        min-height: 120px;
+        max-height: 220px;
+        overflow: auto;
+        color: #e2e8f0;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-family: Consolas, Menlo, Monaco, "Courier New", monospace;
+        font-size: 0.88rem;
+      }
+
+      /*  */
+      .landing {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: calc(100vh - 66px);
+        padding: 24px;
+        background: linear-gradient(180deg, #06090f 0%, #090f19 100%);
+      }
+
+      .landing-card {
+        width: min(520px, 100%);
+        background: rgba(15, 23, 42, 0.96);
+        border-radius: 24px;
+        box-shadow: 0 40px 120px rgba(15, 23, 42, 0.5);
+        padding: 32px;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+      }
+
+      .landing-card h2 {
+        margin: 0 0 10px;
+        font-size: clamp(1.7rem, 2.2vw, 2.1rem);
+        color: #f8fafc;
+        line-height: 1.1;
+      }
+
+      .landing-card p {
+        margin: 0 0 24px;
+        line-height: 1.8;
+        color: #cbd5e1;
+        font-size: 0.95rem;
+      }
+
+      .landing-actions {
+        display: grid;
+        gap: 12px;
+      }
+
+      .landing-actions input {
+        width: 100%;
+        padding: 14px 16px;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        font-size: 0.95rem;
+        color: #e2e8f0;
+        background: #0b1220;
+        outline: none;
+      }
+
+      .landing-actions input:focus {
+        border-color: #60a5fa;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+      }
+
+      .landing-actions input::placeholder {
+        color: #64748b;
+      }
+
+      .landing-actions select {
+        width: 100%;
+        padding: 14px 16px;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        font-size: 0.95rem;
+        color: #e2e8f0;
+        background: #0b1220;
+      }
+
+      .landing-actions button {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 14px;
+        border: none;
+        font-size: 0.95rem;
+        cursor: pointer;
+        font-weight: 600;
+        transition:
+          transform 0.18s ease,
+          background 0.18s ease;
+      }
+
+      /*  */
+      .primary-btn {
+        background: linear-gradient(135deg, #2563eb, #60a5fa);
+        color: #fff;
+      }
+
+      .secondary-btn {
+        background: rgba(148, 163, 184, 0.08);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+      }
+
+      .danger-btn {
+        background: rgba(239, 68, 68, 0.12);
+        color: #fca5a5;
+        border: 1px solid rgba(239, 68, 68, 0.22);
+      }
+
+      .landing-actions button:hover {
+        transform: translateY(-1px);
+      }
+
+      /*  */
+      .hidden {
+        display: none !important;
+      }
+
+      /*  */
+      .sidebar-divider {
+        border: none;
+        border-top: 1px solid rgba(148, 163, 184, 0.08);
+        margin: 0;
+      }
+
+      /*  */
+      ::-webkit-scrollbar {
+        width: 5px;
+        height: 5px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 999px;
+      }
+
+      /*  */
+      @media (max-width: 960px) {
+        .app-layout {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          min-height: auto;
+        }
+
+        #editor-wrapper {
+          height: calc(100vh - 380px);
+        }
+      }
+
+      @media (max-width: 640px) {
+        .toolbar {
+          padding: 12px 16px;
+        }
+
+        .app-layout {
+          padding: 12px 16px 22px;
+        }
+
+        .landing-card {
+          padding: 24px 18px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div>
+        <h1>CollabWrite</h1>
+        <p>Real-time collaborative code editor with Docker execution</p>
+      </div>
+    </header>
+
+    <!--  -->
+    <section id="landing" class="landing">
+      <div class="landing-card">
+        <h2>Start collaborating</h2>
+        <p>
+          Enter a room ID to join an existing session, or create a new room and
+          invite teammates.
+        </p>
+        <div class="landing-actions">
+          <input
+            id="landingRoomId"
+            type="text"
+            placeholder="Room ID (leave blank to auto-generate)"
+          />
+          <input
+            id="landingUsername"
+            type="text"
+            placeholder="Your display name"
+          />
+          <select id="languageSelect">
+            <option value="javascript">JavaScript</option>
+            <option value="python">Python</option>
+            <option value="cpp">C++</option>
+            <option value="c">C</option>
+            <option value="java">Java</option>
+          </select>
+          <button id="createRoomBtn" type="button" class="secondary-btn">
+            Create New Room
+          </button>
+          <button id="landingJoinBtn" type="button" class="primary-btn">
+            Join Room
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!--  -->
+    <div id="main-app" class="hidden">
+      <!-- toolbar -->
+      <div class="toolbar">
+        <label for="roomId">Room</label>
+        <input id="roomId" type="text" placeholder="Room ID" readonly />
+        <button id="shareLinkBtn" type="button" class="secondary-btn">
+          Copy link
+        </button>
+        <button id="runBtn" type="button">▶ Run</button>
+        <button id="commitBtn" type="button" class="secondary-btn">
+          Commit
+        </button>
+        <input
+          id="commitMessage"
+          type="text"
+          placeholder="Commit message (optional)"
+          style="min-width: 170px"
+        />
+        <div class="status" id="status">Not connected</div>
+      </div>
+
+      <!-- viewer read-only banner -->
+      <div id="viewerBanner">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        You are in <strong style="margin: 0 4px">viewer</strong> mode — editing,
+        running and committing are disabled.
+      </div>
+
+      <!-- notifications bar -->
+      <div id="notifications">Ready.</div>
+
+      <!-- main layout -->
+      <div class="app-layout">
+        <!-- sidebar -->
+        <aside class="sidebar">
+          <div id="roomInfoPanel">
+            <h3>Room Info</h3>
+            <ul
+              class="room-info-list"
+              style="
+                list-style: none;
+                padding: 0;
+                margin: 8px 0;
+                color: #cbd5e1;
+                font-size: 0.85rem;
+                line-height: 1.6;
+              "
+            >
+              <li><strong>Room ID:</strong> <span id="infoRoomId">-</span></li>
+              <li>
+                <strong>Language:</strong> <span id="infoLanguage">-</span>
+              </li>
+              <li><strong>Users:</strong> <span id="infoUserCount">0</span></li>
+              <li>
+                <strong>Your Role:</strong>
+                <span
+                  id="infoUserRole"
+                  class="role-pill"
+                  style="display: inline-block; margin-left: 4px"
+                  >-</span
+                >
+              </li>
+            </ul>
+          </div>
+
+          <hr class="sidebar-divider" />
+
+          <div>
+            <h3>Participants</h3>
+            <div id="userList" class="user-list">
+              <div class="user-item">Loading...</div>
+            </div>
+          </div>
+
+          <hr class="sidebar-divider" />
+
+          <div>
+            <h3>Commit history</h3>
+            <div id="commitList" class="commit-list">
+              <div class="user-item">No commits yet</div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- editor + output -->
+        <div class="editor-area">
+          <div id="editor-wrapper" class="hidden">
+            <textarea id="editor"></textarea>
+          </div>
+          <div id="output-wrapper" class="hidden">
+            <div class="output-header">
+              <h3>Output</h3>
+              <div class="output-header-btns">
+                <button
+                  id="clearOutputBtn"
+                  type="button"
+                  class="secondary-btn"
+                  style="padding: 7px 12px; font-size: 0.82rem"
+                >
+                  Clear
+                </button>
+                <button
+                  id="copyCodeBtn"
+                  type="button"
+                  class="secondary-btn"
+                  style="padding: 7px 12px; font-size: 0.82rem"
+                >
+                  Copy code
+                </button>
+                <button
+                  id="downloadCodeBtn"
+                  type="button"
+                  class="secondary-btn"
+                  style="padding: 7px 12px; font-size: 0.82rem"
+                >
+                  Download
+                </button>
+              </div>
+            </div>
+            <pre id="output">No output yet.</pre>
+          </div>
+        </div>
+      </div>
+      <!-- .app-layout -->
+    </div>
+    <!-- #main-app -->
+
+    <!--  -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/mode/clike/clike.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/hint/show-hint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.14/addon/hint/anyword-hint.min.js"></script>
+    <script src="editor.js" defer></script>
+  </body>
+</html>

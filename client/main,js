@@ -1,0 +1,26 @@
+const roomInput = document.querySelector("input[placeholder='Enter Room ID']");
+const usernameInput = document.querySelector("input[placeholder='Enter your name']");
+
+const createBtn = document.querySelector("button:nth-of-type(1)");
+const joinBtn = document.querySelector("button:nth-of-type(2)");
+
+// CREATE ROOM
+createBtn.addEventListener("click", () => {
+  const roomId = Math.floor(Math.random() * 10000).toString();
+  const username = usernameInput.value || "Anonymous";
+
+  window.location.href = `/editor.html?room=${roomId}&user=${username}`;
+});
+
+// JOIN ROOM
+joinBtn.addEventListener("click", () => {
+  const roomId = roomInput.value;
+  const username = usernameInput.value || "Anonymous";
+
+  if (!roomId) {
+    alert("Enter Room ID");
+    return;
+  }
+
+  window.location.href = `/editor.html?room=${roomId}&user=${username}`;
+});
